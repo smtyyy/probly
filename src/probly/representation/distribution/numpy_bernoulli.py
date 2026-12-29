@@ -23,6 +23,10 @@ from probly.representation.distribution.numpy_categorical import (
 from probly.representation.sample.numpy import NumpySample
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from ndlike.protected_axis.numpy import NumpyProtectedValue
+
     from probly.representation.representation import Representation
 
 
@@ -44,12 +48,22 @@ class NumpyProbabilityBernoulliDistribution(
 
     def __post_init__(self) -> None:
         """Validate probability parameters."""
+        if isinstance(self.array, np.floating):
+            # Reducing the last batch axis produces a NumPy scalar.
+            object.__setattr__(self, "array", np.asarray(self.array))
         if not isinstance(self.array, np.ndarray):
             msg = "probabilities must be a numpy ndarray."
             raise TypeError(msg)
         if np.any((self.array < 0.0) | (self.array > 1.0)):
             msg = "Bernoulli probabilities must be in [0, 1]."
             raise ValueError(msg)
+
+    @override
+    def _postprocess_protected_values(
+        self, values: dict[str, NumpyProtectedValue], func: Callable
+    ) -> dict[str, NumpyProtectedValue]:
+        """Average the stored class-1 probabilities without adding a class axis."""
+        return values
 
     @override
     @property

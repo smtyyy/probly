@@ -15,6 +15,7 @@ from probly.representation.distribution.torch_bernoulli import (
     TorchProbabilityBernoulliDistribution,
 )
 from probly.representation.distribution.torch_categorical import TorchCategoricalDistribution
+from probly.representation.sample import create_sample
 
 
 def test_probability_bernoulli_exposes_categorical_fields_with_class_axis() -> None:
@@ -28,6 +29,21 @@ def test_probability_bernoulli_exposes_categorical_fields_with_class_axis() -> N
     torch.testing.assert_close(dist.unnormalized_probabilities, dist.probabilities)
     torch.testing.assert_close(dist.log_probabilities, torch.log(dist.probabilities))
     torch.testing.assert_close(torch.sigmoid(dist.logits[..., 1]), positive)
+
+
+@pytest.mark.parametrize("sample_axis", [0, -1])
+@pytest.mark.parametrize(("weights", "expected"), [(None, 0.4), ([3.0, 1.0], 0.3)])
+def test_bernoulli_sample_mean_preserves_one_class_axis(
+    sample_axis: int, weights: list[float] | None, expected: float
+) -> None:
+    members = [create_bernoulli_distribution(torch.asarray([p])) for p in (0.2, 0.6)]
+    sample = create_sample(members, sample_axis=sample_axis, weights=weights)
+
+    mean = sample.sample_mean()
+
+    assert isinstance(mean, TorchBernoulliDistribution)
+    assert mean.shape == (1,)
+    torch.testing.assert_close(mean.probabilities, torch.tensor([[1.0 - expected, expected]]))
 
 
 def test_logit_bernoulli_exposes_true_log_odds_as_class_1_logit_gap() -> None:
