@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import torch
 
+from probly.representation.distribution.torch_gaussian import TorchGaussianDistributionSample
 from probly.representation.sample.torch import TorchSample
 
-from ._common import LogBase, expected_conditional_variance
+from ._common import LogBase, _gaussian_sample_expected_conditional_variance, expected_conditional_variance
+
+expected_conditional_variance.register(TorchGaussianDistributionSample, _gaussian_sample_expected_conditional_variance)
 
 
 @expected_conditional_variance.register(TorchSample)

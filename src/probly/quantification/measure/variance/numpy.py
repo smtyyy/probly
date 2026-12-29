@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import numpy as np
 
+from probly.representation.distribution.numpy_gaussian import NumpyGaussianDistributionSample
 from probly.representation.sample.numpy import NumpySample
 
-from ._common import LogBase, expected_conditional_variance
+from ._common import LogBase, _gaussian_sample_expected_conditional_variance, expected_conditional_variance
+
+expected_conditional_variance.register(NumpyGaussianDistributionSample, _gaussian_sample_expected_conditional_variance)
 
 
 @expected_conditional_variance.register(NumpySample)

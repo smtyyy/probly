@@ -9,12 +9,15 @@ pytest.importorskip("jax")
 
 import jax.numpy as jnp
 
+from probly.quantification import SecondOrderVarianceDecomposition
 from probly.quantification.measure.variance import (
     expected_conditional_variance,
     variance_of_conditional_mean,
     variance_of_expected_predictive_distribution,
 )
+from probly.representation.distribution import create_gaussian_distribution
 from probly.representation.distribution.jax_gaussian import JaxGaussianDistribution, JaxGaussianDistributionSample
+from probly.representation.sample import create_sample
 from probly.representation.sample.jax import JaxSample
 
 # Three members for a batch of two: the member means have population variance 8/3 in both columns.
@@ -31,6 +34,14 @@ def test_gaussian_sample_variance_decomposes_by_the_law_of_total_variance(sample
     np.testing.assert_allclose(expected_conditional_variance(sample), [2.0, 3.0], rtol=1e-6)
     np.testing.assert_allclose(variance_of_conditional_mean(sample), [8 / 3, 8 / 3], rtol=1e-6)
     np.testing.assert_allclose(variance_of_expected_predictive_distribution(sample), [2 + 8 / 3, 3 + 8 / 3], rtol=1e-6)
+
+
+@pytest.mark.parametrize("sample_axis", [0, 1, -1])
+def test_gaussian_variance_from_sample_factory(sample_axis: int) -> None:
+    members = [create_gaussian_distribution(m, v) for m, v in zip(MEANS, VARIANCES, strict=True)]
+    sample = create_sample(members, sample_axis=sample_axis)
+    result = SecondOrderVarianceDecomposition(sample)
+    np.testing.assert_allclose(result.aleatoric, [2.0, 3.0], rtol=1e-6)
 
 
 def test_point_prediction_sample_variance_is_all_epistemic() -> None:

@@ -4,9 +4,12 @@ from __future__ import annotations
 
 from jax import numpy as jnp
 
+from probly.representation.distribution.jax_gaussian import JaxGaussianDistributionSample
 from probly.representation.sample.jax import JaxSample
 
-from ._common import LogBase, expected_conditional_variance
+from ._common import LogBase, _gaussian_sample_expected_conditional_variance, expected_conditional_variance
+
+expected_conditional_variance.register(JaxGaussianDistributionSample, _gaussian_sample_expected_conditional_variance)
 
 
 @expected_conditional_variance.register(JaxSample)
