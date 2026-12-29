@@ -5,7 +5,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
-from typing import Protocol, overload, override
+from typing import Protocol, cast, overload, override
 
 from probly.quantification._quantification import Quantifier
 from probly.quantification.notion import (
@@ -48,6 +48,22 @@ class Decomposition(Mapping[NotionKey, Notion], ABC):
 
         return self.get_notion(self.canonical_notion)
 
+    def _resolve_component(self, key: NotionKey) -> type[Notion]:
+        notion_cls = key if isinstance(key, type) else notion_registry[key]
+        if notion_cls not in self.components:
+            msg = f"Notion {notion_cls} is not a component of the decomposition."
+            raise KeyError(msg)
+        return notion_cls
+
+    @override
+    def __contains__(self, key: object) -> bool:
+        """Check whether this decomposition provides a notion without computing its value."""
+        try:
+            self._resolve_component(cast("NotionKey", key))
+        except KeyError:
+            return False
+        return True
+
     @overload
     def __getitem__[N: Notion](self, key: type[N]) -> N: ...
 
@@ -57,11 +73,7 @@ class Decomposition(Mapping[NotionKey, Notion], ABC):
     @override
     def __getitem__(self, key: NotionKey) -> Notion:
         """Return the component corresponding to the given key."""
-        notion_cls = key if isinstance(key, type) else notion_registry[key]
-        if notion_cls not in self.components:
-            msg = f"Notion {notion_cls} is not a component of the decomposition."
-            raise KeyError(msg)
-        return self.get_notion(notion_cls)
+        return self.get_notion(self._resolve_component(key))
 
     @override
     def __iter__(self) -> Iterator[type[Notion]]:
