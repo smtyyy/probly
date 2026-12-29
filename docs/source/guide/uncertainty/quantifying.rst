@@ -101,6 +101,8 @@ Decomposing the Total
 - **aleatoric**: the mean of the members' entropies, which remains even when all members agree
 - **epistemic**: the mutual information, which vanishes once the members agree
 - note that the entropy of the mean is not the mean of the entropies, and the gap between the two is exactly the epistemic part
+- for categorical samples, use the same relative weights in both means. Weights must be nonnegative and have a positive sum
+- for example, give a certain prediction (1, 0) three times the weight of an uncertain one (0.5, 0.5). The mean prediction is (0.875, 0.125). In bits, the total is about 0.544, the aleatoric part is 0.25 and the epistemic part is about 0.294
 
 - with variance in place of entropy, the same pattern handles regression
 - the credal version reads off the set instead of averaging: total is the upper entropy, aleatoric the lower entropy, and epistemic the gap between them :cite:`abellanDisaggregatedTotal2006`

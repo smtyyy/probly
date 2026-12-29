@@ -171,10 +171,9 @@ def jax_categorical_sample_mutual_information(
     """Compute the mutual information of a sample from a categorical distribution."""
     p = sample.array.probabilities
     axis = sample.sample_axis
-    del sample  # Avoid keeping a reference to the sample for memory efficiency
-    expected_value_entropy = jax_categorical_entropy(jax_mean(p, axis=axis), base=base)
-    conditional_entropy_value = jax_mean(jax_categorical_entropy(p, base=base), axis=axis)
-    return expected_value_entropy - conditional_entropy_value
+    mean = jnp.average(p, axis=axis, weights=sample.weights)
+    conditional = jnp.average(jax_categorical_entropy(p, base=base), axis=axis, weights=sample.weights)
+    return jax_categorical_entropy(mean, base=base) - conditional
 
 
 # Zero-one proper scoring rule measures

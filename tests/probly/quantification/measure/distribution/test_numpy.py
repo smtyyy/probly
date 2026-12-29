@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 from scipy.stats import dirichlet, entropy as scipy_entropy, norm
 
+from probly.quantification import decompose
 from probly.quantification.measure.distribution import (
     conditional_entropy,
     dempster_shafer_uncertainty,
@@ -22,6 +23,7 @@ from probly.quantification.measure.distribution import (
 )
 from probly.representation.distribution.numpy_categorical import (
     NumpyCategoricalDistributionSample,
+    NumpyLogitCategoricalDistribution,
     NumpyProbabilityCategoricalDistribution,
 )
 from probly.representation.distribution.numpy_dirichlet import NumpyDirichletDistribution
@@ -151,6 +153,52 @@ def test_numpy_sample_second_order_measures_match_scipy(
     np.testing.assert_allclose(measured_entropy_of_expected, expected_entropy_of_expected, rtol=1e-12, atol=1e-12)
     np.testing.assert_allclose(measured_conditional_entropy, expected_conditional_entropy, rtol=1e-12, atol=1e-12)
     np.testing.assert_allclose(measured_mutual_information, expected_mutual_information, rtol=1e-12, atol=1e-12)
+
+
+@pytest.mark.parametrize("sample_axis", [0, 1, -1])
+@pytest.mark.parametrize("base", CATEGORICAL_BASES)
+@pytest.mark.parametrize("logits", [False, True])
+def test_weighted_categorical_entropies_match_repeated_members(
+    sample_axis: int, base: float | Literal["normalize"] | None, *, logits: bool
+) -> None:
+    probabilities = np.array(
+        [
+            [[0.8, 0.1, 0.1], [0.2, 0.3, 0.5], [0.1, 0.1, 0.8]],
+            [[0.1, 0.6, 0.3], [0.9, 0.05, 0.05], [0.4, 0.4, 0.2]],
+        ]
+    )
+    ordered = np.moveaxis(probabilities, 0, sample_axis % 2)
+    members = (
+        NumpyLogitCategoricalDistribution(np.log(ordered))
+        if logits
+        else NumpyProbabilityCategoricalDistribution(ordered)
+    )
+    sample = NumpyCategoricalDistributionSample(members, sample_axis=sample_axis, weights=np.array([3.0, 1.0]))
+    repeated = probabilities[[0, 0, 0, 1]]
+    log_base = _resolve_categorical_base(base, probabilities.shape[-1])
+    total = scipy_entropy(repeated.mean(0), axis=-1, base=log_base)
+    conditional = scipy_entropy(repeated, axis=-1, base=log_base).mean(0)
+    result = decompose(sample, base=base)
+    np.testing.assert_allclose(result.total, total)
+    np.testing.assert_allclose(result.aleatoric, conditional)
+    np.testing.assert_allclose(result.epistemic, total - conditional)
+    np.testing.assert_allclose(conditional_entropy(sample, base=base), conditional)
+    np.testing.assert_allclose(mutual_information(sample, base=base), total - conditional)
+
+
+def test_weighted_mutual_information_stays_finite_when_a_rare_class_underflows() -> None:
+    tiny = 1e-170
+    members = NumpyProbabilityCategoricalDistribution(np.array([[1.0, 0, 0], [0, 1, 0], [1, 0, tiny]]))
+    sample = NumpyCategoricalDistributionSample(members, sample_axis=0, weights=np.array([0.25, 0.75, tiny]))
+    expected = scipy_entropy([0.25, 0.75])
+    np.testing.assert_allclose(mutual_information(sample), expected, rtol=1e-12)
+
+
+def test_zero_weight_does_not_contribute_infinite_divergence() -> None:
+    members = NumpyProbabilityCategoricalDistribution(np.eye(2))
+    sample = NumpyCategoricalDistributionSample(members, sample_axis=0, weights=np.array([1.0, 0.0]))
+    with np.errstate(invalid="raise"):
+        assert mutual_information(sample) == 0
 
 
 @pytest.mark.parametrize("base", CATEGORICAL_BASES)

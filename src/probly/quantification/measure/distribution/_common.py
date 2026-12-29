@@ -15,7 +15,7 @@ from probly.representation.distribution import (
     Distribution,
     GaussianDistributionSample,
 )
-from probly.representation.sample import Sample
+from probly.representation.sample import Sample, create_sample
 
 DEFAULT_MEAN_FIELD_FACTOR: float = math.pi / 8.0
 
@@ -57,14 +57,22 @@ def entropy_of_expected_predictive_distribution(
 
 @flexdispatch
 def conditional_entropy(distribution: SecondOrderDistributionLike, base: LogBase = None) -> WeakArrayLike:
-    """Compute the conditional entropy of a distribution."""
+    """Compute the conditional entropy of a distribution.
+
+    For a categorical sample, average member entropies with the same relative
+    weights as the predictive mean. Weights must be nonnegative and sum to a positive value.
+    """
     msg = f"Conditional entropy is not supported for distributions of type {type(distribution)}."
     raise NotImplementedError(msg)
 
 
 @flexdispatch
 def mutual_information(distribution: SecondOrderDistributionLike, base: LogBase = None) -> WeakArrayLike:
-    """Compute the mutual information of a distribution."""
+    """Compute the mutual information of a distribution.
+
+    For a categorical sample, this is the entropy of the weighted mean prediction
+    minus the weighted mean of the member entropies.
+    """
     msg = f"Mutual information is not supported for distributions of type {type(distribution)}."
     raise NotImplementedError(msg)
 
@@ -226,12 +234,15 @@ def _sample_conditional_entropy(
 ) -> NativeArray:
     """Compute the mean entropy of the member distributions of a sample."""
     member_entropies = entropy(sample.samples, base=base)  # (M, ...)
+    if sample.is_weighted and isinstance(sample, CategoricalDistributionSample):
+        return create_sample(member_entropies, sample_axis=0, weights=sample.weights).sample_mean()
     return cast("NativeArray", member_entropies).mean(0)
 
 
 @mutual_information.register((DirichletDistribution, GaussianDistributionSample))
 def _mutual_information_as_entropy_difference(
-    distribution: DirichletDistribution | GaussianDistributionSample, base: LogBase = None
+    distribution: CategoricalDistributionSample | DirichletDistribution | GaussianDistributionSample,
+    base: LogBase = None,
 ) -> NativeArray:
     """Compute the entropy of the expected predictive distribution minus the conditional entropy."""
     total = entropy_of_expected_predictive_distribution(distribution, base=base)

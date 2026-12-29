@@ -378,8 +378,8 @@ notion type:
 
 This makes the rule of thumb from :ref:`uq-quantifying`, to pick the scoring
 rule first, executable rather than advisory. ``log_loss_per_instance``
-reproduces the Shannon-entropy split exactly (its epistemic part *is* the mutual
-information), and ``brier_loss_per_instance`` yields the Gini split. The credal counterpart is
+reproduces the Shannon-entropy split for equally weighted categorical samples
+(its epistemic part *is* the mutual information), and ``brier_loss_per_instance`` yields the Gini split. The credal counterpart is
 ``CredalSetEntropyDecomposition``, whose total is the upper entropy, whose
 aleatoric part is the lower entropy, and whose epistemic part is the gap
 between them.

@@ -188,10 +188,9 @@ def torch_categorical_sample_mutual_information(
     """Compute the mutual information of a sample from a categorical distribution."""
     p = sample.tensor.probabilities
     axis = sample.sample_axis
-    del sample  # Avoid keeping a reference to the sample for memory efficiency
-    expected_value_entropy = torch_categorical_entropy(torch.mean(p, dim=axis), base=base)
-    conditional_entropy_value = torch.mean(torch_categorical_entropy(p, base=base), dim=axis)
-    return expected_value_entropy - conditional_entropy_value
+    mean = torch_average(p, dim=axis, weights=sample.weights)
+    conditional = torch_average(torch_categorical_entropy(p, base=base), dim=axis, weights=sample.weights)
+    return torch_categorical_entropy(mean, base=base) - conditional
 
 
 @mutual_information.register(TorchDirichletMixtureDistribution)
