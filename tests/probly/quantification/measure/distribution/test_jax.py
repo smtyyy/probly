@@ -13,6 +13,7 @@ from ndlike.jax_functions import jax_expand_dims, jax_mean, jax_moveaxis, jax_su
 from scipy.special import digamma, polygamma
 from scipy.stats import dirichlet, entropy as scipy_entropy, norm
 
+from probly.quantification import decompose
 from probly.quantification.measure.distribution import (
     conditional_entropy,
     dempster_shafer_uncertainty,
@@ -27,6 +28,7 @@ from probly.quantification.measure.distribution import (
 )
 from probly.representation.distribution.jax_categorical import (
     JaxCategoricalDistributionSample,
+    JaxLogitCategoricalDistribution,
     JaxProbabilityCategoricalDistribution,
 )
 from probly.representation.distribution.jax_dirichlet import JaxDirichletDistribution
@@ -192,6 +194,33 @@ def test_jax_sample_second_order_measures_match_scipy(
     assert jnp.allclose(measured_entropy_of_expected, expected_entropy_of_expected, rtol=1e-6, atol=1e-6)
     assert jnp.allclose(measured_conditional_entropy, expected_conditional_entropy, rtol=1e-6, atol=1e-6)
     assert jnp.allclose(measured_mutual_information, expected_mutual_information, rtol=1e-6, atol=1e-6)
+
+
+def test_weighted_categorical_entropy_uses_member_weights() -> None:
+    probabilities = jnp.array([[[1.0, 0.0], [0.5, 0.5]], [[0.0, 1.0], [1.0, 0.0]], [[0.2, 0.8], [0.2, 0.8]]])
+    sample = JaxCategoricalDistributionSample(
+        JaxProbabilityCategoricalDistribution(probabilities), sample_axis=1, weights=jnp.array([0.75, 0.25])
+    )
+    result = decompose(sample, base=2.0)
+    repeated = probabilities[:, jnp.array([0, 0, 0, 1])]
+    total = scipy_entropy(repeated.mean(axis=1), axis=-1, base=2.0)
+    conditional = scipy_entropy(repeated, axis=-1, base=2.0).mean(axis=1)
+    assert jnp.allclose(result.total, total, atol=1e-6)
+    assert jnp.allclose(result.aleatoric, conditional, atol=1e-6)
+    assert jnp.allclose(result.epistemic, total - conditional, atol=1e-6)
+
+
+def test_weighted_mutual_information_supports_jit_and_grad() -> None:
+    def score(logits: jax.Array) -> jax.Array:
+        sample = JaxCategoricalDistributionSample(
+            JaxLogitCategoricalDistribution(logits), sample_axis=0, weights=jnp.array([3.0, 1.0])
+        )
+        return mutual_information(sample)
+
+    logits = jnp.array([[2.0, -0.5], [0.2, 0.4]])
+    value, gradient = jax.jit(jax.value_and_grad(score))(logits)
+    assert jnp.allclose(value, score(logits), atol=1e-6)
+    assert jnp.isfinite(gradient).all()
 
 
 @pytest.mark.parametrize("base", CATEGORICAL_BASES)

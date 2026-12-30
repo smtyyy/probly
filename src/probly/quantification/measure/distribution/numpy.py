@@ -21,6 +21,7 @@ from ._common import (
     DEFAULT_NUM_SAMPLES,
     TOTAL_VARIATION_BISECTION_ITERATIONS,
     LogBase,
+    _mutual_information_as_entropy_difference,
     conditional_entropy,
     dempster_shafer_uncertainty,
     entropy,
@@ -157,6 +158,10 @@ def numpy_categorical_sample_mutual_information(
     sample: NumpyCategoricalDistributionSample, base: LogBase = None
 ) -> np.ndarray:
     """Compute the mutual information of a sample from a categorical distribution."""
+    if sample.is_weighted:
+        # Even a positive mixture weight can underflow to zero class mass in the KL ratio.
+        return np.asarray(_mutual_information_as_entropy_difference(sample, base=base))
+
     p = sample.array.probabilities
     axis = sample.sample_axis
     del sample  # Avoid keeping a reference to the sample for memory efficiency

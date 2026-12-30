@@ -9,7 +9,7 @@ import torch
 from torch.distributions import Categorical, Normal
 from torch.distributions.kl import kl_divergence
 
-from probly.quantification import SecondOrderEntropyDecomposition
+from probly.quantification import SecondOrderEntropyDecomposition, decompose
 from probly.quantification.measure.distribution import (
     conditional_entropy,
     dempster_shafer_uncertainty,
@@ -219,6 +219,30 @@ def test_torch_categorical_second_order_measures_match_torch(sample_axis: int, b
     assert torch.allclose(measured_entropy_of_expected, expected_entropy_of_expected, rtol=rtol, atol=atol)
     assert torch.allclose(measured_conditional_entropy, expected_conditional_entropy, rtol=rtol, atol=atol)
     assert torch.allclose(measured_mutual_information, expected_mutual_information, rtol=rtol, atol=atol)
+
+
+def test_weighted_categorical_entropy_uses_member_weights_and_preserves_gradients() -> None:
+    probabilities = torch.tensor(
+        [[[2.0, 8.0], [0.5, 0.5]], [[0.1, 0.9], [0.6, 0.4]], [[0.4, 0.6], [0.3, 0.7]]],
+        dtype=torch.float64,
+        requires_grad=True,
+    )
+    sample = TorchCategoricalDistributionSample(
+        TorchProbabilityCategoricalDistribution(probabilities),
+        sample_dim=-1,
+        weights=probabilities.new_tensor([3.0, 1.0]),
+    )
+    normalized = probabilities / probabilities.sum(dim=-1, keepdim=True)
+    repeated = normalized[:, [0, 0, 0, 1]]
+    total = Categorical(probs=repeated.mean(dim=1)).entropy()
+    conditional = Categorical(probs=repeated).entropy().mean(dim=1)
+    result = decompose(sample)
+    torch.testing.assert_close(result.total, total)
+    torch.testing.assert_close(result.aleatoric, conditional)
+    torch.testing.assert_close(result.epistemic, total - conditional)
+    actual = torch.autograd.grad(mutual_information(sample).sum(), probabilities)[0]
+    expected = torch.autograd.grad((total - conditional).sum(), probabilities)[0]
+    torch.testing.assert_close(actual, expected)
 
 
 @pytest.mark.parametrize("base", CATEGORICAL_BASES)
