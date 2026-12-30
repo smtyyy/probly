@@ -339,9 +339,10 @@ it directly:
 
     uq = SecondOrderScoringRuleDecomposition(out, brier_loss_per_instance)
     print([c.__name__ for c in uq.components])  # which notions this split provides
+    print("epistemic" in uq)
 
-Each notion is then read off the decomposition by attribute, short key, or
-notion type:
+A membership check such as ``"epistemic" in uq`` only checks availability.
+To request the value, use an attribute, short key, or notion type:
 
 .. tab-set::
     :sync-group: notion

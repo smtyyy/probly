@@ -6,8 +6,12 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+from typing import override
 
 import pytest
+
+from probly.quantification.decomposition.decomposition import CachingDecomposition, TotalDecomposition
+from probly.quantification.notion import AleatoricUncertainty, TotalUncertainty
 
 _TYPING_CHECK = """
 from typing import Any, assert_type
@@ -78,3 +82,50 @@ def test_decomposition_types(tmp_path: Path) -> None:
         timeout=60,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_membership_preserves_lazy_lookup_and_caching() -> None:
+    calls = 0
+
+    class CountingTotal(CachingDecomposition, TotalDecomposition[float]):
+        @override
+        @property
+        def _total(self) -> float:
+            nonlocal calls
+            calls += 1
+            return 0.5
+
+    uq = CountingTotal()
+    assert list(uq) == [TotalUncertainty]
+    assert len(uq) == 1
+    assert "total" in uq
+    assert "tu" in uq
+    assert "TU" in uq
+    assert TotalUncertainty in uq
+    assert "aleatoric" not in uq
+    assert AleatoricUncertainty not in uq
+    assert "unknown" not in uq
+    assert None not in uq
+    assert str not in uq
+    with pytest.raises(TypeError):
+        _ = [] in uq
+    with pytest.raises(KeyError):
+        _ = uq["aleatoric"]
+    assert calls == 0
+    assert uq["tu"] == uq[TotalUncertainty] == uq.total == 0.5
+    assert "total" in uq
+    assert calls == 1
+
+
+def test_membership_does_not_evaluate_a_failing_component() -> None:
+    class UnavailableTotal(TotalDecomposition[float]):
+        @override
+        @property
+        def _total(self) -> float:
+            msg = "computation failed"
+            raise RuntimeError(msg)
+
+    uq = UnavailableTotal()
+    assert "total" in uq
+    with pytest.raises(RuntimeError, match="computation failed"):
+        _ = uq["total"]

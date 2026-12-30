@@ -3,6 +3,7 @@ This changelog is updated with every release of `probly`.
 
 ## Development
 
+- Checking whether a notion is in a decomposition no longer computes or caches the component.
 - Fixed conditional entropy and mutual information for weighted categorical samples in NumPy, Torch and JAX. All three components of the entropy decomposition now use the same relative weights.
 - Added a Demos section to the docs with an interactive demo of Hurricane Milton: WeatherNext Cyclones' runs, 4 models x 32 runs, with their uncertainty split into aleatoric and epistemic by `SecondOrderVarianceDecomposition`, and the scripts that compute its data through probly's WeatherNext integration. It replaces the WeatherNext example.
 - Changed the license from MIT to Apache 2.0. The MIT notice for code contributed up to v0.9.1 is kept in the new `NOTICE` file. The scikit-learn license notice for the adapted `_binary_clf_curve` helper and the kuangliu/pytorch-cifar notice for the benchmark ResNet are added as headers in the respective files.
