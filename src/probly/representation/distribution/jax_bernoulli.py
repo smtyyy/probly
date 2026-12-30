@@ -27,6 +27,10 @@ from probly.representation.distribution.jax_categorical import (
 from probly.representation.sample.jax import JaxSample
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from ndlike.protected_axis.jax import JaxProtectedValue
+
     from probly.representation.representation import Representation
 
 
@@ -55,6 +59,13 @@ class JaxProbabilityBernoulliDistribution(
             ~jnp.any((self.array < 0.0) | (self.array > 1.0)),
             "Bernoulli probabilities must be in [0, 1].",
         )
+
+    @override
+    def _postprocess_protected_values(
+        self, values: dict[str, JaxProtectedValue], func: Callable
+    ) -> dict[str, JaxProtectedValue]:
+        """Average the stored class-1 probabilities without adding a class axis."""
+        return values
 
     @override
     @property

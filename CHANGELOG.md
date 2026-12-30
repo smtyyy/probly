@@ -3,6 +3,7 @@ This changelog is updated with every release of `probly`.
 
 ## Development
 
+- Fixed an extra class axis when averaging Bernoulli probability samples on NumPy, Torch and JAX.
 - Fixed ambiguous conditional variance dispatch for Gaussian predictions combined with `create_sample` on NumPy, Torch and JAX.
 - Checking whether a notion is in a decomposition no longer computes or caches the component.
 - Fixed conditional entropy and mutual information for weighted categorical samples in NumPy, Torch and JAX. All three components of the entropy decomposition now use the same relative weights.

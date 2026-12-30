@@ -22,6 +22,10 @@ from probly.representation.distribution.torch_categorical import (
 from probly.representation.sample.torch import TorchSample
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from ndlike.protected_axis.torch import TorchProtectedValue
+
     from probly.representation.representation import Representation
 
 
@@ -49,6 +53,13 @@ class TorchProbabilityBernoulliDistribution(
         if torch.any((self.tensor < 0.0) | (self.tensor > 1.0)):
             msg = "Bernoulli probabilities must be in [0, 1]."
             raise ValueError(msg)
+
+    @override
+    def _postprocess_protected_values(
+        self, values: dict[str, TorchProtectedValue], func: Callable
+    ) -> dict[str, TorchProtectedValue]:
+        """Average the stored class-1 probabilities without adding a class axis."""
+        return values
 
     @override
     @property

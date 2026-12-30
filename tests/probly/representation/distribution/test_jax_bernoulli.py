@@ -21,6 +21,7 @@ from probly.representation.distribution.jax_bernoulli import (
     JaxProbabilityBernoulliDistribution,
 )
 from probly.representation.distribution.jax_categorical import JaxCategoricalDistribution
+from probly.representation.sample import create_sample
 
 
 def test_probability_bernoulli_exposes_categorical_fields_with_class_axis() -> None:
@@ -48,6 +49,21 @@ def test_probability_bernoulli_logits_support_jit_and_grad() -> None:
     interior = JaxProbabilityBernoulliDistribution(jnp.array([0.2, 0.8]))
     gradient = jax.jit(jax.grad(lambda d: d.logits[..., 1].sum()))(interior)
     assert jnp.allclose(gradient.array, 1.0 / (interior.array * (1.0 - interior.array)))
+
+
+@pytest.mark.parametrize("sample_axis", [0, -1])
+@pytest.mark.parametrize(("weights", "expected"), [(None, 0.4), ([3.0, 1.0], 0.3)])
+def test_bernoulli_sample_mean_preserves_one_class_axis(
+    sample_axis: int, weights: list[float] | None, expected: float
+) -> None:
+    members = [create_bernoulli_distribution(jnp.asarray([p])) for p in (0.2, 0.6)]
+    sample = create_sample(members, sample_axis=sample_axis, weights=weights)
+
+    mean = sample.sample_mean()
+
+    assert isinstance(mean, JaxBernoulliDistribution)
+    assert mean.shape == (1,)
+    assert jnp.allclose(mean.probabilities, jnp.array([[1.0 - expected, expected]]))
 
 
 def test_logit_bernoulli_exposes_true_log_odds_as_class_1_logit_gap() -> None:

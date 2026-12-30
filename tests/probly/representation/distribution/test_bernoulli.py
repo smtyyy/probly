@@ -17,6 +17,7 @@ from probly.representation.distribution.numpy_bernoulli import (
     NumpyProbabilityBernoulliDistribution,
 )
 from probly.representation.distribution.numpy_categorical import NumpyCategoricalDistribution
+from probly.representation.sample import create_sample
 
 
 def test_probability_bernoulli_exposes_categorical_fields_with_class_axis() -> None:
@@ -31,6 +32,31 @@ def test_probability_bernoulli_exposes_categorical_fields_with_class_axis() -> N
     np.testing.assert_allclose(dist.unnormalized_probabilities, dist.probabilities)
     np.testing.assert_allclose(dist.log_probabilities, np.log(dist.probabilities))
     np.testing.assert_allclose(1.0 / (1.0 + np.exp(-dist.logits[..., 1])), positive)
+
+
+@pytest.mark.parametrize("sample_axis", [0, -1])
+@pytest.mark.parametrize(("weights", "expected"), [(None, 0.4), ([3.0, 1.0], 0.3)])
+def test_bernoulli_sample_mean_preserves_one_class_axis(
+    sample_axis: int, weights: list[float] | None, expected: float
+) -> None:
+    members = [create_bernoulli_distribution(np.asarray([p])) for p in (0.2, 0.6)]
+    sample = create_sample(members, sample_axis=sample_axis, weights=weights)
+
+    mean = sample.sample_mean()
+
+    assert isinstance(mean, NumpyBernoulliDistribution)
+    assert mean.shape == (1,)
+    np.testing.assert_allclose(mean.probabilities, [[1.0 - expected, expected]])
+
+
+def test_bernoulli_mean_without_batch_dimensions() -> None:
+    members = [create_bernoulli_distribution(np.array(p)) for p in (0.2, 0.6)]
+
+    mean = create_sample(members).sample_mean()
+
+    assert isinstance(mean, NumpyBernoulliDistribution)
+    assert mean.shape == ()
+    np.testing.assert_allclose(mean.probabilities, [0.6, 0.4])
 
 
 def test_logit_bernoulli_exposes_true_log_odds_as_class_1_logit_gap() -> None:
