@@ -3,6 +3,7 @@ This changelog is updated with every release of `probly`.
 
 ## Development
 
+- Fixed ambiguous conditional variance dispatch for Gaussian predictions combined with `create_sample` on NumPy, Torch and JAX.
 - Checking whether a notion is in a decomposition no longer computes or caches the component.
 - Fixed conditional entropy and mutual information for weighted categorical samples in NumPy, Torch and JAX. All three components of the entropy decomposition now use the same relative weights.
 - Added a Demos section to the docs with an interactive demo of Hurricane Milton: WeatherNext Cyclones' runs, 4 models x 32 runs, with their uncertainty split into aleatoric and epistemic by `SecondOrderVarianceDecomposition`, and the scripts that compute its data through probly's WeatherNext integration. It replaces the WeatherNext example.

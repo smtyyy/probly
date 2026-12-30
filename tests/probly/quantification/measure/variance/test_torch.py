@@ -6,16 +6,19 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
+from probly.quantification import SecondOrderVarianceDecomposition  # noqa: E402
 from probly.quantification.measure.variance import (  # noqa: E402
     expected_conditional_variance,
     variance,
     variance_of_conditional_mean,
     variance_of_expected_predictive_distribution,
 )
+from probly.representation.distribution import create_gaussian_distribution  # noqa: E402
 from probly.representation.distribution.torch_gaussian import (  # noqa: E402
     TorchGaussianDistribution,
     TorchGaussianDistributionSample,
 )
+from probly.representation.sample import create_sample  # noqa: E402
 from probly.representation.sample.torch import TorchSample  # noqa: E402
 
 # Three members for a batch of two: the member means have population variance 8/3 in both columns.
@@ -38,6 +41,14 @@ def test_gaussian_sample_variance_decomposes_by_the_law_of_total_variance(sample
     assert torch.allclose(expected_conditional_variance(sample), aleatoric)
     assert torch.allclose(variance_of_conditional_mean(sample), EPISTEMIC)
     assert torch.allclose(variance_of_expected_predictive_distribution(sample), aleatoric + EPISTEMIC)
+
+
+@pytest.mark.parametrize("sample_axis", [0, 1, -1])
+def test_gaussian_variance_from_sample_factory(sample_axis: int) -> None:
+    members = [create_gaussian_distribution(m, v) for m, v in zip(MEANS, VARIANCES, strict=True)]
+    sample = create_sample(members, sample_axis=sample_axis)
+    result = SecondOrderVarianceDecomposition(sample)
+    torch.testing.assert_close(result.aleatoric, MEANS.new_tensor([2.0, 3.0]))
 
 
 def test_point_prediction_sample_variance_is_all_epistemic() -> None:
