@@ -477,11 +477,13 @@ def ignore_installed_template_mtimes(app: Sphinx) -> None:
     )
 
 
-def make_linkcode_resolve(repo_root: Path) -> Callable[[str, dict[str, str]], str | None]:
+def make_linkcode_resolve(repo_root: Path, repository: str, ref: str) -> Callable[[str, dict[str, str]], str | None]:
     """Return a ``linkcode_resolve`` function bound to *repo_root*.
 
     Args:
         repo_root: Absolute path to the repository root.
+        repository: GitHub repository URL for the documentation build.
+        ref: Branch, release tag or exact commit to link to.
 
     Returns:
         A callable suitable for assignment to ``linkcode_resolve`` in ``conf.py``.
@@ -512,14 +514,7 @@ def make_linkcode_resolve(repo_root: Path) -> Callable[[str, dict[str, str]], st
         except (ModuleNotFoundError, AttributeError, TypeError, OSError, ValueError):
             return None
 
-        # Repo deliberately pinned to the canonical repo (PR #513 review).
-        # The ref is "main" for dev/PR builds (cached pages keep the URL they
-        # were built with, and dependency tracking re-renders pages whose
-        # source changed, so anchors track main closely). Release builds set
-        # DOCS_SOURCE_REF to the tag, pinning links to that exact revision.
-        base = "https://github.com/pwhofman/probly"
-        ref = os.environ.get("DOCS_SOURCE_REF") or "main"
-        return f"{base}/blob/{ref}/{relpath}#L{lineno}"
+        return f"{repository}/blob/{ref}/{relpath.as_posix()}#L{lineno}"
 
     return linkcode_resolve
 

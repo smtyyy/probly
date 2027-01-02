@@ -4,11 +4,14 @@
 {% extends "!base.html" %}
 {% block extrahead %}
   {{- super() }}
+  {% if fork_pages and pagename != "search" %}
+  <meta name="robots" content="noindex">
+  {% endif %}
   <link rel="icon" href="{{ pathto('_static/logo/favicon.ico', 1) }}" sizes="48x48">
   <link rel="icon" href="{{ pathto('_static/logo/favicon.svg', 1) }}" type="image/svg+xml">
   <link rel="apple-touch-icon" href="{{ pathto('_static/logo/apple-touch-icon.png', 1) }}">
   <meta property="og:type" content="website">
   <meta property="og:title" content="{{ title|striptags|e }}">
-  <meta property="og:image" content="{{ pages_root }}/{{ docs_flavor }}/_static/logo/probly-social-preview-light-1280x640.png">
+  <meta property="og:image" content="{{ preview_root }}/_static/logo/probly-social-preview-light-1280x640.png">
   <meta name="twitter:card" content="summary_large_image">
 {% endblock %}
