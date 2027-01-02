@@ -13,3 +13,11 @@
     box-sizing: border-box;
   }
 }
+
+/* Preserve room for all five date labels inside the narrower page. */
+@media (max-width: 22em) {
+  .content .milton-demo,
+  .content .milton-demo-spot {
+    padding-inline: 0.5rem;
+  }
+}
