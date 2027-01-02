@@ -21,6 +21,10 @@ on:
         description: "Value for DOCS_SOURCE_REF (tag for release builds; empty = dev flavor linking to main)"
         type: string
         default: ""
+      fork-pages-sha:
+        description: "Exact commit to identify in the fork's Pages announcement"
+        type: string
+        default: ""
       base-url:
         description: "Value for DOCS_BASE_URL (canonical base URL; empty = no canonical links)"
         type: string
@@ -127,6 +131,7 @@ jobs:
         # FORCE_CLEAN here so the cached environment sees the same config
         # as any other build.
         env:
+          FORK_PAGES_SHA: ${{ inputs.fork-pages-sha }}
           DOCS_SOURCE_REF: ${{ inputs.source-ref }}
           DOCS_BASE_URL: ${{ inputs.base-url }}
         run: uv run sphinx-build ${{ inputs.strict && '-W' || '' }} -j auto -b html docs/source docs/build/html
