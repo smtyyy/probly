@@ -427,6 +427,7 @@ html_theme_options = {
 }
 
 if _FORK_PAGES_SHA:
+    html_title = "probly documentation"
     html_css_files.append("css/fork-pages.css")
     html_theme_options["announcement"] = (
         f'Fork &middot; <a href="{_REPOSITORY}">smtyyy/probly</a> &middot; '
