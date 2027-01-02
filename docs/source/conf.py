@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import re
 import sys
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 import warnings
 
 _here = Path(__file__).resolve().parent
@@ -48,6 +49,13 @@ print(f"REPO_ROOT: {REPO_ROOT}")  # noqa: T201
 _DOCS_SOURCE_REF = os.environ.get("DOCS_SOURCE_REF", "")
 _DOCS_FLAVOR = "stable" if _DOCS_SOURCE_REF else "latest"
 _PAGES_ROOT = "https://pwhofman.github.io/probly"
+_UPSTREAM = "https://github.com/pwhofman/probly"
+_FORK_PAGES_SHA = os.environ.get("FORK_PAGES_SHA", "")
+if _FORK_PAGES_SHA and not re.fullmatch(r"[0-9a-f]{40}", _FORK_PAGES_SHA):
+    msg = "FORK_PAGES_SHA must be a full Git commit SHA."
+    raise ValueError(msg)
+_REPOSITORY = "https://github.com/smtyyy/probly" if _FORK_PAGES_SHA else _UPSTREAM
+_SOURCE_REF = _FORK_PAGES_SHA or _DOCS_SOURCE_REF or "main"
 
 # Canonical URLs: stable pages are canonical for themselves; latest pages
 # declare the stable copy canonical so search engines index one version.
@@ -57,6 +65,9 @@ if os.environ.get("DOCS_BASE_URL"):
 html_context = {
     "docs_flavor": _DOCS_FLAVOR,
     "pages_root": _PAGES_ROOT,
+    "repository": _REPOSITORY,
+    "fork_pages": bool(_FORK_PAGES_SHA),
+    "preview_root": os.environ["DOCS_BASE_URL"].rstrip("/") if _FORK_PAGES_SHA else f"{_PAGES_ROOT}/{_DOCS_FLAVOR}",
 }
 
 # -- Project information -----------------------------------------------------
@@ -89,7 +100,7 @@ extensions = [
 ]
 
 # A path in the repository on GitHub, at the ref the docs are built from (the tag for stable docs).
-extlinks = {"source": (f"https://github.com/pwhofman/probly/tree/{_DOCS_SOURCE_REF or 'main'}/%s", "%s")}
+extlinks = {"source": (f"{_REPOSITORY}/tree/{_SOURCE_REF}/%s", "%s")}
 
 suppress_warnings = []
 
@@ -333,9 +344,29 @@ def _rebuild_stale_backreferences(app: Sphinx) -> None:
         rst.touch()
 
 
+def _fork_home_links(app: Sphinx, docname: str, source: list[str]) -> None:
+    """Point the homepage's GitHub button and example card at the published fork."""
+    if docname == app.config.root_doc:
+        source[0] = source[0].replace(f"{_UPSTREAM}/blob/main/", f"{_REPOSITORY}/blob/{_SOURCE_REF}/")
+        source[0] = source[0].replace(_UPSTREAM, _REPOSITORY)
+
+
+def _omit_unused_thebe_assets(
+    app: Sphinx, _pagename: str, _templatename: str, context: dict[str, Any], _doctree: Element | None
+) -> None:
+    """Omit assets jupyter-sphinx registers but only copies when Thebe is enabled."""
+    if not app.config.jupyter_sphinx_thebelab_config:
+        for key, path in (("css_files", "_static/thebelab.css"), ("script_files", "_static/thebelab-helper.js")):
+            context[key] = [asset for asset in context[key] if asset.filename != path]
+
+
 def setup(app: Sphinx) -> None:
     """Patch the Python domain resolver and register incremental-build hooks."""
     from sphinx.domains.python import PythonDomain  # noqa: PLC0415
+
+    if _FORK_PAGES_SHA:
+        app.connect("source-read", _fork_home_links)
+        app.connect("html-page-context", _omit_unused_thebe_assets, priority=900)
 
     # Incremental-build accuracy hooks; see _sphinx_helpers.py docstrings.
     app.connect("env-updated", scrub_external_dependencies)
@@ -379,7 +410,7 @@ def setup(app: Sphinx) -> None:
     PythonDomain.resolve_xref = _patched_resolve
 
 
-linkcode_resolve = make_linkcode_resolve(REPO_ROOT)
+linkcode_resolve = make_linkcode_resolve(REPO_ROOT, _REPOSITORY, _SOURCE_REF)
 
 # -- HTML output -----------------------------------------------------------------------------------
 html_theme = "furo"
@@ -395,7 +426,14 @@ html_theme_options = {
     "dark_logo": "logo/probly-logo-stacked-dark.svg",
 }
 
-if _DOCS_FLAVOR == "latest":
+if _FORK_PAGES_SHA:
+    html_css_files.append("css/fork-pages.css")
+    html_theme_options["announcement"] = (
+        f'Fork &middot; <a href="{_REPOSITORY}">smtyyy/probly</a> &middot; '
+        f'main @ <a href="{_REPOSITORY}/commit/{_FORK_PAGES_SHA}">{_FORK_PAGES_SHA[:8]}</a> &middot; '
+        f'<a href="{_PAGES_ROOT}/stable/">Official docs</a>'
+    )
+elif _DOCS_FLAVOR == "latest":
     html_theme_options["announcement"] = (
         "You are viewing the development documentation (<code>main</code>). "
         f'<a href="{_PAGES_ROOT}/stable/">Switch to the stable release docs</a>.'
@@ -405,7 +443,7 @@ html_sidebars = {
     "**": [
         "sidebar/scroll-start.html",
         "sidebar/brand.html",
-        "sidebar/versions.html",
+        *([] if _FORK_PAGES_SHA else ["sidebar/versions.html"]),
         "sidebar/search.html",
         "sidebar/navigation.html",
         "sidebar/ethical-ads.html",
