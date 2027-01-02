@@ -86,6 +86,8 @@ def check_site() -> None:
             target = urlsplit(urljoin(BASE + name, link))
             if target.scheme == "file":
                 sys.exit(f"Local file link in {name}: {link}")
+            if link.startswith(f"https://github.com/{REPOSITORY}/blob/") and "/site-packages/" in target.path:
+                sys.exit(f"Installed dependency linked as project source in {name}: {link}")
             if target.netloc != "smtyyy.github.io":
                 continue
             path = unquote(target.path)

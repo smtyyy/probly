@@ -337,14 +337,14 @@ def remove_orphaned_example_pages(gallery_conf: dict) -> list[Path]:
     return removed
 
 
-def _defining_file(obj: object) -> Path | None:
+def _defining_file(obj: object, repo_root: Path = REPO_ROOT_HELPERS) -> Path | None:
     """Return the repository file defining *obj*, or None if not in the repo."""
     module = obj if inspect.ismodule(obj) else inspect.getmodule(obj)
     module_file = getattr(module, "__file__", None)
     if module_file is None:
         return None
     path = Path(module_file).resolve()
-    if "site-packages" in path.parts or not path.is_relative_to(REPO_ROOT_HELPERS):
+    if "site-packages" in path.parts or not path.is_relative_to(repo_root):
         return None
     return path
 
@@ -506,11 +506,11 @@ def make_linkcode_resolve(repo_root: Path, repository: str, ref: str) -> Callabl
             obj = module
             for part in info["fullname"].split("."):
                 obj = getattr(obj, part)
-            fn = inspect.getsourcefile(obj)
-            _src, lineno = inspect.getsourcelines(obj)
+            fn = _defining_file(inspect.unwrap(obj), repo_root)
             if fn is None:
                 return None
-            relpath = Path(fn).relative_to(repo_root)
+            _src, lineno = inspect.getsourcelines(obj)
+            relpath = fn.relative_to(repo_root)
         except (ModuleNotFoundError, AttributeError, TypeError, OSError, ValueError):
             return None
 
